@@ -114,7 +114,7 @@ SQL;
         }
 
         $conditions = [
-            'login_id' => ['value' => $user_id, 'datatype' => \PDO::PARAM_INT],
+            'login_id' => ['value' => $user_id, 'datatype' => \PDO::PARAM_STR],
         ];
 
 

@@ -6,24 +6,25 @@ on:
   pull_request:
     branches: ["main"]
   workflow_dispatch:
-
+ 
 permissions:
   contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     services:
-      mariadb:
-        image: mariadb:10.11
+      mysql:
+        image: mysql:8.0
         env:
-          MARIADB_ROOT_PASSWORD: testpassword
+          MYSQL_ROOT_PASSWORD: testpassword
+          MYSQL_ROOT_HOST: '%'
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
@@ -46,10 +47,21 @@ jobs:
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
 
-      - name: Install MariaDB client
+      - name: Install MySQL client
         run: |
           sudo apt-get update
-          sudo apt-get install -y mariadb-client
+          sudo apt-get install -y mysql-client-8.0
+
+      # CI内のテスト用DBには、mysqlとmysqldumpの両方でSSLを使わず接続する。
+      - name: Configure MySQL client
+        run: |
+          cat > "$HOME/.my.cnf" <<'EOF'
+          [client]
+          ssl-mode=DISABLED
+          # SSLなしのcaching_sha2_password認証で、パスワード送信用のRSA公開鍵を取得する。
+          get-server-public-key
+          EOF
+          chmod 600 "$HOME/.my.cnf"
 
       - name: Create runtime directories
         run: mkdir -p public/uploads tmp
@@ -72,12 +84,12 @@ jobs:
           MYSQL_PWD: testpassword
         run: |
           sed 's/\bnoblestock\b/chandra_ci_test/g' doc/create_db_tables.sql \
-            | mariadb --host=127.0.0.1 --user=root
+            | mysql --host=127.0.0.1 --user=root
 
       - name: Start test web server
         run: |
           php -S 127.0.0.1:8000 -t . > /tmp/noblestock-php.log 2>&1 &
-          echo "$!" > /tmp/noblestock-php.pid
+          echo "$!" > /tmp/noblestock-php.pid 
 
           for i in {1..30}; do
             if curl --silent --fail \
@@ -92,10 +104,10 @@ jobs:
 
       - name: Run PHPUnit
         env:
-          MYSQL_BIN: /usr/bin/mariadb
-          MYSQLDUMP_BIN: /usr/bin/mariadb-dump
+          MYSQL_BIN: /usr/bin/mysql
+          MYSQLDUMP_BIN: /usr/bin/mysqldump
         run: vendor/bin/phpunit
-
+          
       - name: Show web server log on failure
         if: failure()
         run: |

@@ -141,9 +141,11 @@ GROUP BY
     HIS.management_no,
     HIS.branch_no
 SQL3;
+    // WHERE句で最新の有効履歴1件に絞るため、MAXはその在庫値を返す。
+    // 結合対象がない場合も、両列NULLの1行を返す従来の動作を維持する。
     private const HISTORY_COMPARESTOCK_SQL =  <<<SQL4
 SELECT
-    HIS.stock AS HIS_STOCK,
+    MAX(HIS.stock) AS HIS_STOCK,
     SUM(ST.quantity) AS PR_STOCK
 FROM
     histories HIS

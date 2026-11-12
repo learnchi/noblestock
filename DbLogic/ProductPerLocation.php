@@ -85,7 +85,7 @@ SQL;
 			$sql .= " WHERE".$where;
 		}
 
-		$sql .= " GROUP BY PR.management_no, ST.location_id";
+		// 在庫は商品・店舗で一意となり、結合先も主キーで特定できるため集約しない。
 		$sql = Utility::replaceStr(
 			'SELECT COUNT(STA.management_no) AS PRCNT FROM({0}) AS STA',
 			$sql,
@@ -108,7 +108,7 @@ SQL;
 			$sql .= " WHERE".$where;
 		}
 
-		$sql .= " GROUP BY PR.management_no, ST.location_id";
+		// 在庫は商品・店舗で一意となり、結合先も主キーで特定できるため集約しない。
 		$sql = Utility::replaceStr(
 			'SELECT STA.* FROM ({0}) AS STA',
 			$sql,

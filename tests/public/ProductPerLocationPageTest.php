@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Noblestock\Logic\MessageConst;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Support\TestDatabase;
 use Tests\Support\Response;
 use Tests\Support\WebTestCase;
 
@@ -728,6 +730,69 @@ final class ProductPerLocationPageTest extends WebTestCase
         }
 
         return $rows;
+    }
+
+    // 同一商品を店舗ごとに表示し、在庫0や任意マスタ未設定でも行を残す。
+    public function testLocationListKeepsOneRowPerStockIncludingZero(): void
+    {
+        TestDatabase::seed();
+        try {
+            $pdo = $this->createInventoryTestPdo();
+            $pdo->exec("INSERT INTO products (management_no, product_name, created_at, created_by)
+                VALUES ('SQL001', '店舗別テスト商品', NOW(), 'admin')");
+            $pdo->exec("INSERT INTO stocks (management_no, location_id, quantity, created_at, created_by)
+                VALUES ('SQL001', 10, 0, NOW(), 'admin'), ('SQL001', 20, 7, NOW(), 'admin')");
+
+            $response = $this->openProductPerLocationAsAdmin($this->searchQuery(['mn' => 'SQL001']));
+            $this->assertTableRowCount($response, 2);
+            $this->assertSearchResultCount($response, 2);
+            $rows = $this->extractTableRows($response);
+            $quantities = array_column($rows, 'quantity');
+            sort($quantities);
+            $this->assertSame([0, 7], $quantities);
+            $this->assertCount(2, array_unique(array_column($rows, 'shop_name')));
+            foreach ($rows as $row) {
+                $this->assertSame('SQL001', $row['management_no']);
+                $this->assertSame('', $row['category_name']);
+                $this->assertSame('', $row['maker_name']);
+            }
+        } finally {
+            TestDatabase::seed();
+        }
+    }
+
+    // 商品未登録・商品だけ登録済みのどちらも、在庫がなければ検索結果は0件。
+    #[TestWith([false], 'missing product')]
+    #[TestWith([true], 'product without stock')]
+    public function testLocationListReturnsEmptyWithoutStocks(bool $hasProduct): void
+    {
+        TestDatabase::seed();
+        try {
+            if ($hasProduct) {
+                $this->createInventoryTestPdo()->exec(
+                    "INSERT INTO products (management_no, created_at, created_by)
+                     VALUES ('SQL001', NOW(), 'admin')"
+                );
+            }
+            $response = $this->openProductPerLocationAsAdmin($this->searchQuery(['mn' => 'SQL001']));
+            $this->assertTableRowCount($response, 0);
+            $this->assertSearchResultCount($response, 0);
+            $this->assertStringContainsString(MessageConst::MSG_VAL_LIST_001, $response->body);
+        } finally {
+            TestDatabase::seed();
+        }
+    }
+
+    private function createInventoryTestPdo(): PDO
+    {
+        $config = parse_ini_file(dirname(__DIR__, 2) . '/config/dbconfig.ini');
+        $this->assertIsArray($config);
+        return new PDO(
+            sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', $config['dbhost'], $config['dbname']),
+            $config['dbuser'],
+            $config['dbpass'],
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
     }
 
     private function preparePaginationTestProductsPerLocation(): void

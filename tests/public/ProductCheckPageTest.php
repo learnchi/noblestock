@@ -135,12 +135,13 @@ final class ProductCheckPageTest extends WebTestCase
         $this->assertRowClassContains($response, 'ABC001', 'check_ok');
     }
 
-    // 全クリアを押すと、そのユーザーの在庫チェック数がまとめて削除される
+    // 全クリアでは全店舗・商品のチェックを削除し、別ユーザーのチェックは残す。
     public function testProductCheckClearDeletesAllCheckCountsForCurrentUser(): void
     {
         $this->prepareProductCheckAsAdmin();
         $this->insertCheckRow('admin', 10, 'ABC001', 3, 0);
         $this->insertCheckRow('admin', 20, 'ABC002', 2, 0);
+        $this->insertCheckRow('perm08', 10, 'ABC001', 5, 0);
 
         $response = $this->postProductCheck([
             'mode' => 'clear',
@@ -148,6 +149,8 @@ final class ProductCheckPageTest extends WebTestCase
         ]);
 
         $this->assertSame(0, $this->countChecks('admin'));
+        $this->assertSame(1, $this->countChecks('perm08'));
+        $this->assertSame(5, $this->readCheckCount('perm08', 10, 'ABC001'));
         $this->assertSame(MessageConst::MSG_OK_CHECK_001, $this->readSuccessMessage($response));
         $this->assertRowCheckCount($response, 'ABC001', '0');
     }
