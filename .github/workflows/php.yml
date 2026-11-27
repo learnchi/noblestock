@@ -63,9 +63,6 @@ jobs:
           EOF
           chmod 600 "$HOME/.my.cnf"
 
-      - name: Create runtime directories
-        run: mkdir -p public/uploads tmp
-
       - name: Create test configuration
         run: |
           cat > config/dbconfig.ini <<'EOF'

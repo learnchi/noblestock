@@ -24,8 +24,11 @@ Thumbs.db
 *.bak
 *.swp
 /log/*
+!/log/.gitignore
 /tmp/*
+!/tmp/.gitignore
 /public/uploads/*
+!/public/uploads/.gitignore
 /tests/tmp/
 
 # 環境設定
